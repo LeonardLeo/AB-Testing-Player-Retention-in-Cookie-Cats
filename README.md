@@ -1,6 +1,6 @@
 # A/B Testing Player Retention in Cookie Cats
 
-I wanted to see what would happen to player retention if the first gate in Cookie Cats was moved from level 30 to level 40. The experiment covers 90,189 players. I compared how many returned after one and seven days, how often they returned on both days and how many rounds they played.
+Cookie Cats tested two positions for its first gate, at level 30 and level 40. Using records from 90,189 players, I compared retention after one and seven days, return patterns and the number of rounds played. The main question was whether moving the gate would give players a reason to keep coming back.
 
 ![Retention report showing the estimated effects and practical significance controls](docs/screenshots/desktop-retention.jpg)
 
