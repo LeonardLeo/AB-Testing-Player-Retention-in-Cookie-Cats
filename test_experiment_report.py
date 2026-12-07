@@ -7,8 +7,9 @@ from scipy.stats import binomtest
 class ReportTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.metrics = analyse(load_players(Path(__file__).with_name("cookie_cats.csv")))
-        cls.data = payload(cls.metrics)
+        cls.players = load_players(Path(__file__).with_name("cookie_cats.csv"))
+        cls.metrics = analyse(cls.players)
+        cls.data = payload(cls.metrics, cls.players)
     def test_allocation_scenarios(self):
         values = self.data["allocation_sensitivity"]
         self.assertEqual(len(values), 21)
@@ -20,3 +21,10 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(self.data["players"], 90189)
     def test_escape(self):
         self.assertIn(r"\u003c/script>", render({"test": "</script>"}))
+
+    def test_rounds_distribution(self):
+        for group, rows in self.data["rounds"].items():
+            self.assertEqual(rows[0]["share"], 1)
+            self.assertTrue(all(a["share"] >= b["share"] for a, b in zip(rows, rows[1:])))
+            n = self.metrics["allocation"][group]
+            self.assertAlmostEqual(rows[1]["share"], 1 - self.metrics["engagement"][group]["zero_rounds"] / n)
