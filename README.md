@@ -1,51 +1,55 @@
-# Cookie Cats: Player Retention Analysis
+# A/B Testing Player Retention in Cookie Cats
 
-This project compares day 1 and day 7 player retention in two versions of Cookie Cats. In one version the gate is placed at level 30, and in the other it is placed at level 40. The dataset contains 90,189 players.
+Cookie Cats is a mobile puzzle game. The dataset covers 90,189 players who were assigned to one of two versions of the game, with the first gate at either level 30 or level 40. I compared how many players returned after one and seven days and how many rounds they played.
 
-## Retention results
-
-All players are included, even those who played no rounds. Retention is calculated from the number of returning players in each group.
+## Retention
 
 | Measure | Gate 30 | Gate 40 |
 | --- | ---: | ---: |
 | Players | 44,700 | 45,489 |
-| Returned after one day | 20,034 (44.82%) | 20,119 (44.23%) |
-| Returned after seven days | 8,502 (19.02%) | 8,279 (18.20%) |
+| Day 1 retention | 20,034 (44.82%) | 20,119 (44.23%) |
+| Day 7 retention | 8,502 (19.02%) | 8,279 (18.20%) |
 
-![Day 1 and day 7 retention with 95% confidence intervals](docs/results/retention_rates.jpg)
+![Day 1 and day 7 retention by gate position](docs/results/retention_rates.jpg)
 
-Moving the gate from level 30 to 40 is associated with lower observed retention on both days. The difference is clearer on day 7.
+Retention was lower in the Gate 40 group on both days. The difference was 0.59 percentage points on day 1 and 0.82 percentage points on day 7.
 
-| Endpoint | Gate 40 minus Gate 30 | Pointwise 95% interval | Holm-adjusted p-value |
+| Outcome | Gate 40 minus Gate 30 | 95% confidence interval | Adjusted p-value |
 | --- | ---: | ---: | ---: |
 | Day 1 | -0.59 pp | -1.24 to +0.06 pp | 0.0744 |
 | Day 7 | -0.82 pp | -1.33 to -0.31 pp | 0.0031 |
 
-![Estimated retention differences and confidence intervals](docs/results/retention_effects.jpg)
+![Difference in retention with confidence intervals](docs/results/retention_effects.jpg)
 
-The day 7 difference corresponds to about 8 fewer returning players per 1,000 assigned to Gate 40, or a 4.31% relative decrease. The day 1 interval includes zero. Neither interval establishes that the loss exceeds an illustrative minimum meaningful difference of 0.5 percentage points.
+The day 7 result amounts to roughly eight fewer returning players per 1,000 in the Gate 40 group. The day 1 difference is not statistically significant at the 5% level. If a loss of 0.5 percentage points is considered material, the data does not establish that the true loss exceeds that amount.
 
-## Checking the experiment
+## Player allocation
 
-The groups contain 44,700 and 45,489 players. If the intended allocation was 50/50, the observed split differs from that target (exact binomial p = 0.0087). The dataset does not document the intended allocation, so this is a check on an assumption rather than evidence of a confirmed assignment fault. Assignment and logging should be checked before using the retention estimates to make a rollout decision.
+An equal split would give each group approximately 45,095 players. The actual groups differ in size, with 789 more players in Gate 40. An exact binomial test gives a p-value of 0.0087 against a 50/50 split.
 
-Player IDs are unique and the required columns contain no missing values. The script rejects duplicate IDs, unknown versions, invalid retention flags and negative game-round counts.
+The original allocation plan is not included in the dataset. If the experiment was intended to be split equally, the difference in group sizes should be investigated before deciding whether to change the gate position.
 
 ## Gameplay
 
 | Measure | Gate 30 | Gate 40 |
 | --- | ---: | ---: |
-| Zero rounds | 1,937 | 2,057 |
+| Players who played no rounds | 1,937 | 2,057 |
 | Median rounds | 17 | 16 |
 | Mean rounds | 52.46 | 51.30 |
-| Mean with rounds capped at 1,000 | 50.95 | 50.85 |
+| Mean with each player's rounds capped at 1,000 | 50.95 | 50.85 |
 | Maximum rounds | 49,854 | 2,640 |
 
-![Share of players reaching different game-round counts](docs/results/gameplay_distribution.jpg)
+![Distribution of the number of rounds played](docs/results/gameplay_distribution.jpg)
 
-The two gameplay distributions are close. The Gate 30 mean is influenced by a particularly large recorded value of 49,854 rounds. Capping at 1,000 provides a descriptive sensitivity check without removing players from the retention analysis. Game rounds are measured after assignment and are not used to filter the primary comparison.
+One player in Gate 30 recorded 49,854 rounds. Capping each player's recorded rounds at 1,000 reduces the difference in group means from 1.16 to 0.11 rounds. The median and the gameplay distributions are also similar. No players were removed from the retention comparison based on how much they played.
 
-## Run the analysis
+## Method
+
+The analysis checks for duplicate player IDs, missing values, unknown game versions, invalid retention flags and negative round counts. Retention rates use all players assigned to each version, including those who played no rounds.
+
+Wilson intervals are used for individual retention rates and Newcombe intervals for the differences between groups. The p-values come from two-sided tests of proportions using observed counts, with Holm adjustment for the two retention outcomes. Confidence intervals are reported separately for each outcome.
+
+## Running the analysis
 
 ```bash
 python -m pip install -r requirements.txt
@@ -53,12 +57,10 @@ python -m unittest -v test_retention
 python retention.py
 ```
 
-The output directory contains aggregate statistics in `metrics.json` and three charts. Use `--source` and `--output` to change the input and output paths. Set `--expected-treatment-share` to the planned Gate 40 allocation if known, and `--practical-margin-pp` to an appropriate minimum meaningful difference.
+Results are saved in the `results` directory. The expected allocation and the minimum meaningful difference can be set using `--expected-treatment-share` and `--practical-margin-pp` respectively. The defaults are an equal allocation and a difference of 0.5 percentage points.
 
-## Statistical method
+## Conclusion
 
-Group retention intervals use the Wilson score method. Absolute differences use Newcombe's hybrid score interval. The two-sided tests use pooled binomial standard errors based on observed player counts. Holm adjustment covers the two retention endpoints; the reported confidence intervals are pointwise, not simultaneous.
+Gate 30 had higher observed retention, particularly after seven days. I would keep Gate 30 while investigating the group allocation before making a decision on moving the gate. The dataset does not contain the original experiment plan, revenue or other measures needed to evaluate the wider business impact.
 
-The experiment's original assignment plan, eligibility rules and prespecified outcome priorities are not included in the source file. No causal rollout decision is claimed.
-
-[Automated tests and generated results](https://github.com/LeonardLeo/Enhancing-Player-Retention-through-AB-Testing-in-Cookie-Cats-Mobile-Game/actions/runs/47887982486)
+[Analysis and test results](https://github.com/LeonardLeo/Cookie-Cats-AB-Testing-and-Retention-Analysis/actions/runs/47887982486)
