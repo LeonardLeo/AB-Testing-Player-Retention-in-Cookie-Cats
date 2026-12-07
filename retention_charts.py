@@ -53,3 +53,20 @@ def render(data, report, output):
     ax.set_title("Distribution of gameplay across all assigned players",loc="left",fontsize=15)
     ax.legend(frameon=False);ax.grid(alpha=.15)
     fig.savefig(output/"gameplay_distribution.png",dpi=160);plt.close(fig)
+
+    fig,ax=plt.subplots(figsize=(9,4.4),layout="constrained")
+    names=["Both days","Day 1 only","Day 7 only","Neither day"]
+    keys=["both_days","day_1_only","day_7_only","neither_day"]
+    x=np.arange(len(keys))
+    for i,(group,color) in enumerate(zip(("gate_30","gate_40"),COLORS)):
+        shares=[report["return_patterns"][group][k]["share"] for k in keys]
+        bars=ax.bar(x+(i-.5)*.34,shares,width=.34,color=color,label=group.replace("_"," ").title())
+        ax.bar_label(bars,labels=[f"{v:.1%}" for v in shares],padding=3,fontsize=9)
+    ax.set_xticks(x,names)
+    ax.set_ylim(0,.75)
+    ax.yaxis.set_major_formatter(PercentFormatter(1))
+    ax.set_ylabel("Share of assigned players")
+    ax.set_title("Return patterns after one and seven days",loc="left",fontsize=15)
+    ax.legend(frameon=False)
+    ax.grid(axis="y",alpha=.18);ax.set_axisbelow(True)
+    fig.savefig(output/"return_patterns.png",dpi=160);plt.close(fig)

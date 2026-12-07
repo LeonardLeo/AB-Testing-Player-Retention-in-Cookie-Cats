@@ -23,6 +23,19 @@ Retention was lower in the Gate 40 group on both days. The difference was 0.59 p
 
 The day 7 result amounts to roughly eight fewer returning players per 1,000 in the Gate 40 group. The day 1 difference is not statistically significant at the 5% level. If a loss of 0.5 percentage points is considered material, the data does not establish that the true loss exceeds that amount.
 
+## Players who returned on both days
+
+| Return pattern | Gate 30 | Gate 40 |
+| --- | ---: | ---: |
+| Both days | 14.94% | 14.30% |
+| Day 1 only | 29.88% | 29.93% |
+| Day 7 only | 4.09% | 3.90% |
+| Neither day | 51.10% | 51.87% |
+
+![Return patterns by gate position](docs/results/return_patterns.jpg)
+
+The proportion of players who returned on day 1 but not day 7 was almost identical. Fewer Gate 40 players returned on both days.
+
 ## Player allocation
 
 An equal split would give each group approximately 45,095 players. The actual groups differ in size, with 789 more players in Gate 40. An exact binomial test gives a p-value of 0.0087 against a 50/50 split.
@@ -47,7 +60,15 @@ One player in Gate 30 recorded 49,854 rounds. Capping each player's recorded rou
 
 The analysis checks for duplicate player IDs, missing values, unknown game versions, invalid retention flags and negative round counts. Retention rates use all players assigned to each version, including those who played no rounds.
 
-Wilson intervals are used for individual retention rates and Newcombe intervals for the differences between groups. The p-values come from two-sided tests of proportions using observed counts, with Holm adjustment for the two retention outcomes. Confidence intervals are reported separately for each outcome.
+Wilson intervals are used for individual retention rates and Newcombe intervals for the differences between groups. The p-values come from two-sided tests of proportions using observed counts, with Holm adjustment for the two retention outcomes. I also checked the results using Pearson's chi-square test, Fisher's exact test and 10,000 bootstrap resamples of player outcomes. The results were consistent across these methods.
+
+| Method | Day 1 interval (pp) | Day 7 interval (pp) |
+| --- | ---: | ---: |
+| Newcombe 95% interval | -1.24 to +0.06 | -1.33 to -0.31 |
+| Bootstrap 95% interval | -1.23 to +0.06 | -1.33 to -0.31 |
+| Bonferroni intervals for 95% familywise coverage | -1.33 to +0.15 | -1.40 to -0.24 |
+
+The day 7 difference remains below zero when accounting for both retention outcomes. These checks do not resolve the uncertainty about player allocation.
 
 ## Running the analysis
 
@@ -63,4 +84,4 @@ Results are saved in the `results` directory. The expected allocation and the mi
 
 Gate 30 had higher observed retention, particularly after seven days. I would keep Gate 30 while investigating the group allocation before making a decision on moving the gate. The dataset does not contain the original experiment plan, revenue or other measures needed to evaluate the wider business impact.
 
-[Analysis and test results](https://github.com/LeonardLeo/Cookie-Cats-AB-Testing-and-Retention-Analysis/actions/runs/47887982486)
+[Analysis and test results](https://github.com/LeonardLeo/Cookie-Cats-AB-Testing-and-Retention-Analysis/actions/runs/47892948608)
