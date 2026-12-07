@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binomtest, norm
+from scipy.stats import binomtest, norm, chi2_contingency, fisher_exact
 
 GROUPS = ("gate_30", "gate_40")
 OUTCOMES = ("retention_1", "retention_7")
@@ -51,17 +51,22 @@ def wilson(successes, total, confidence=.95):
 
 def compare_rates(control_success, control_n, treatment_success, treatment_n, confidence=.95):
     """Difference treatment minus control, Newcombe hybrid score interval."""
-    a = control_success/control_n
-    b = treatment_success/treatment_n
     al, au = wilson(control_success, control_n, confidence)
     bl, bu = wilson(treatment_success, treatment_n, confidence)
+    a = control_success/control_n
+    b = treatment_success/treatment_n
     diff = b-a
     lower = diff - np.sqrt((b-bl)**2 + (au-a)**2)
     upper = diff + np.sqrt((bu-b)**2 + (a-al)**2)
     pooled = (control_success+treatment_success)/(control_n+treatment_n)
     se = np.sqrt(pooled*(1-pooled)*(1/control_n+1/treatment_n))
     pvalue = 2*norm.sf(abs(diff/se)) if se else 1.
+    counts = [[control_success, control_n-control_success],
+              [treatment_success, treatment_n-treatment_success]]
+    pearson_p = float(chi2_contingency(counts, correction=False).pvalue) if 0 < pooled < 1 else 1.
+    exact_p = float(fisher_exact(counts).pvalue)
     return {
+        "pearson_p_value": pearson_p, "fisher_p_value": exact_p,
         "gate_30": {"players": control_n, "retained": control_success, "rate": a, "ci": [al, au]},
         "gate_40": {"players": treatment_n, "retained": treatment_success, "rate": b, "ci": [bl, bu]},
         "difference": float(diff), "difference_ci": [float(lower), float(upper)],
@@ -95,6 +100,36 @@ def engagement(data):
     return groups
 
 
+def return_patterns(group):
+    """Four mutually exclusive combinations; day 7 need not imply day 1."""
+    a = group.retention_1.to_numpy(dtype=bool)
+    b = group.retention_7.to_numpy(dtype=bool)
+    n = len(group)
+    if not n:
+        raise ValueError("Empty group")
+    counts = {"both_days": int((a & b).sum()), "day_1_only": int((a & ~b).sum()),
+              "day_7_only": int((~a & b).sum()), "neither_day": int((~a & ~b).sum())}
+    return {k: {"players": v, "share": v/n} for k,v in counts.items()}
+
+
+def bootstrap_differences(control, treatment, repeats=10000, seed=42):
+    """Resample both retention flags together within each assigned group."""
+    if repeats < 1000:
+        raise ValueError("At least 1,000 resamples required")
+    rng = np.random.default_rng(seed)
+    def rates(group):
+        patterns = return_patterns(group)
+        n = len(group)
+        p = np.array([patterns[k]["share"] for k in
+                      ("both_days", "day_1_only", "day_7_only", "neither_day")])
+        draws = rng.multinomial(n, p, size=repeats)
+        return np.column_stack((draws[:,0]+draws[:,1],draws[:,0]+draws[:,2]))/n
+    differences = rates(treatment)-rates(control)
+    return {"replicates": repeats, "seed": seed,
+            "intervals": {k: np.quantile(differences[:,i],[.025,.975]).tolist()
+                          for i,k in enumerate(OUTCOMES)}}
+
+
 def analyse(data, expected_treatment_share=.5, practical_margin_pp=.5):
     if not 0 < expected_treatment_share < 1 or not np.isfinite(practical_margin_pp) or practical_margin_pp < 0:
         raise ValueError("Expected allocation and practical margin are invalid")
@@ -109,6 +144,9 @@ def analyse(data, expected_treatment_share=.5, practical_margin_pp=.5):
     margin = practical_margin_pp/100
     for k,v in outcomes.items():
         v["holm_p_value"] = adjusted[k]
+        simultaneous = compare_rates(v["gate_30"]["retained"], n0,
+                                     v["gate_40"]["retained"], n1, confidence=.975)
+        v["bonferroni_95_family_ci"] = simultaneous["difference_ci"]
         lo,hi = v["difference_ci"]
         v["practical_margin_pp"] = practical_margin_pp
         v["nominal_interval_interpretation"] = (
@@ -120,11 +158,13 @@ def analyse(data, expected_treatment_share=.5, practical_margin_pp=.5):
               "expected_gate_40_share":expected_treatment_share,"observed_gate_40_share":n1/(n0+n1),
               "exact_binomial_p_value":float(allocation),"flag_at_0_05":bool(allocation<.05)},
             "outcomes":outcomes, "engagement":engagement(data),
+            "return_patterns": {name: return_patterns(group) for name,group in g.items()},
+            "bootstrap": bootstrap_differences(g["gate_30"],g["gate_40"]),
             "interpretation": {
                 "contrast":"gate_40 minus gate_30",
                 "allocation_assumption":"Expected split is user-supplied; 50/50 is a default assumption, not verified assignment design.",
                 "allocation_caution":"Investigate allocation mismatch before a causal or rollout decision.",
-                "outcome_family":"Two retention endpoints; Holm-adjusted p-values, pointwise 95% intervals.",
+                "outcome_family":"Two retention endpoints; Holm-adjusted p-values, pointwise 95% intervals and Bonferroni familywise intervals.",
                 "margin":"Illustrative user-supplied practical threshold, not a historical preregistered target.",
                 "rounds":"Descriptive post-assignment measure; do not condition primary retention estimates on it."
             }}
