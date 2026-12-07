@@ -13,9 +13,13 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest -v test_retention
+      - run: python -m unittest -v test_retention test_experiment_report
       - run: python retention.py
       - run: python review_charts.py
+      - run: python experiment_report.py
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python browser_check.py
       - uses: actions/upload-artifact@v4
         with:
           name: retention-analysis
